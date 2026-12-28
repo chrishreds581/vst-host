@@ -28,17 +28,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Different machine types on purpose: a shortage of one does not block every Mac build.
         include:
           - { label: macOS-Intel-Legacy-10.13, runner: macos-15-intel, archs: x86_64, target: "10.13" }
-          - { label: macOS-Intel,              runner: macos-15-intel, archs: x86_64, target: "11.0" }
-          - { label: macOS-Apple-Silicon,      runner: macos-15,       archs: arm64,  target: "11.0" }
+          - { label: macOS-Intel,              runner: macos-26-intel, archs: x86_64, target: "11.0" }
+          - { label: macOS-Apple-Silicon,      runner: macos-26,       archs: arm64,  target: "11.0" }
           - { label: macOS-Universal,          runner: macos-15,       archs: "arm64;x86_64", target: "11.0" }
     steps:
       - uses: actions/checkout@v4
-      - name: Select Xcode 16 (Xcode 27 can no longer target macOS older than 12)
+      - name: Prefer Xcode 16 (Xcode 27 can no longer target macOS older than 12)
         run: |
-          xcode=$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)
-          sudo xcode-select -s "$xcode"
+          xcode=$(ls -d /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$xcode" ]; then sudo xcode-select -s "$xcode"; fi
           xcodebuild -version
       - name: Configure
         run: >
