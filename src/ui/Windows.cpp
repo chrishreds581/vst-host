@@ -203,8 +203,11 @@ void ParameterPanel::filter()
     visible.clear();
     const auto& params = plugin.getParameters();
     for (int i = 0; i < params.size(); ++i)
-        if (search.isEmpty() || params[i]->getName (64).containsIgnoreCase (search.getText()))
-            visible.push_back (i);
+    {
+        const auto name = params[i]->getName (64);
+        if (name.startsWith ("MIDI CC ")) continue;     // JUCE-built plugins publish 2080 of these for internal use
+        if (search.isEmpty() || name.containsIgnoreCase (search.getText())) visible.push_back (i);
+    }
     list.updateContent();
     list.repaint();
 }

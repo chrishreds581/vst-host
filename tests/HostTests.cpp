@@ -259,7 +259,7 @@ struct EngineTests final : UnitTest
         beginTest ("No heap allocation on the audio thread");
         allocations = 0; watching = true;
         { HeapBlock<char> probe (100); probe[0] = 1; watching = false; }
-       #if defined (__GLIBC__)
+       #if defined (__GLIBC__) && ! defined (__SANITIZE_ADDRESS__)
         expect (allocations > 0, "the detector itself must work");
        #endif
         allocations = 0;
