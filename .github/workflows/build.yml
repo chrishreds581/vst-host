@@ -28,17 +28,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Different machine types on purpose: a shortage of one does not block every Mac build.
         include:
-          - { label: macOS-Intel-Legacy-10.13, runner: macos-15-intel, archs: x86_64, target: "10.13" }
+          - { label: macOS-Intel-Legacy-10.13, runner: macos-26-intel, archs: x86_64, target: "10.13" }
           - { label: macOS-Intel,              runner: macos-26-intel, archs: x86_64, target: "11.0" }
           - { label: macOS-Apple-Silicon,      runner: macos-26,       archs: arm64,  target: "11.0" }
-          - { label: macOS-Universal,          runner: macos-15,       archs: "arm64;x86_64", target: "11.0" }
+          - { label: macOS-Universal,          runner: macos-26-intel, archs: "arm64;x86_64", target: "11.0" }
     steps:
       - uses: actions/checkout@v4
-      - name: Prefer Xcode 16 (Xcode 27 can no longer target macOS older than 12)
+      - name: Choose Xcode (27 and later cannot target macOS older than 12)
         run: |
-          xcode=$(ls -d /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -1)
+          xcode=$(ls -d /Applications/Xcode_16*.app /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
           if [ -n "$xcode" ]; then sudo xcode-select -s "$xcode"; fi
           xcodebuild -version
       - name: Configure
@@ -48,7 +47,7 @@ jobs:
           -DCMAKE_OSX_DEPLOYMENT_TARGET=${{ matrix.target }}
           -DVST3HOST_FLAVOUR=${{ matrix.label }}
       - name: Build
-        run: cmake --build build --parallel
+        run: cmake --build build --parallel $(sysctl -n hw.ncpu)   # without a number, make starts everything at once
       - name: Test
         run: ctest --test-dir build --output-on-failure
       - name: Check architectures and minimum macOS
@@ -132,7 +131,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cmake -B build -DCMAKE_BUILD_TYPE=Debug -DVST3HOST_FLAVOUR=debug
-      - run: cmake --build build --config Debug --parallel --target VST3HostApp
+      - run: cmake --build build --config Debug --parallel 4 --target VST3HostApp
       - run: cmake -E tar cf debug-${{ matrix.os }}.zip --format=zip build/VST3HostApp_artefacts/Debug
       - uses: actions/upload-artifact@v4
         with: { name: "debug-${{ matrix.os }}", path: "debug-*.zip" }

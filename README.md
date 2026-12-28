@@ -46,12 +46,12 @@ SDKs, is downloaded automatically.
 
 ```
 cmake -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release --parallel
+cmake --build build --config Release --parallel 4
 ctest --test-dir build -C Release --output-on-failure
 ```
 
 macOS options: `-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"` and `-DCMAKE_OSX_DEPLOYMENT_TARGET=10.13`
-(the automated builds use Xcode 16 for this). Use `Debug` in place of `Release` for a debug build.
+(needs Xcode 26 or older). Use `Debug` in place of `Release` for a debug build.
 
 GitHub Actions builds, tests and packages every version on each push. Downloads are under the run's
 Artifacts. Pushing a tag such as `v1.0.0` also creates a release with the installers attached.
