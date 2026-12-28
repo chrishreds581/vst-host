@@ -5,9 +5,12 @@ own installer. For Helix Stadium Native, that is Line 6's installer and your Lin
 
 ## Which download do I need?
 
+Downloads are on the [Actions page](https://github.com/chrishreds581/vst-host/actions): sign in to GitHub, open the
+newest successful run and scroll down to Artifacts. Published versions appear under Releases.
+
 | Computer | Download |
 | --- | --- |
-| Mac with an M-series chip | macOS-Apple-Silicon |
+| Mac with an M-series chip | macOS-Apple-Silicon or macOS-Universal |
 | Intel Mac on macOS 11 or newer | macOS-Intel |
 | Intel Mac on macOS 10.13, 10.14 or 10.15 | macOS-Intel-Legacy-10.13 |
 | Not sure, on macOS 11 or newer | macOS-Universal |

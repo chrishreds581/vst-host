@@ -5,20 +5,24 @@ A row says "Yes" only if it was actually run. Last updated 27 December 2026, ver
 **Not tested yet: Helix Stadium Native, a real guitar, or a physical audio interface.** The plugin needs
 a Line 6 installer and license, and the build machines have no audio hardware. See "Test it with Helix" below.
 
-| Requirement | Linux, with third-party plugins | Windows (GitHub build machine) | macOS |
+| Requirement | Linux, with third-party plugins | Windows (GitHub build machine) | macOS 26, Intel (GitHub build machine) |
 | --- | --- | --- | --- |
-| VST3 discovery, including plugins that crash or hang | Yes | Yes | Not yet |
-| Plugin loads and processes audio, 44.1 to 192 kHz, 32 to 1024 samples | Yes | Yes, own test plugin | Not yet |
-| Original plugin interface opens and resizes | Yes | Yes, own test plugin | Not yet |
-| State, configuration and .vstpreset restore | Yes | Yes, own test plugin | Not yet |
-| Unload, reload, swap while audio runs | Yes | Yes, own test plugin | Not yet |
-| Interface lost, returned, switched | Yes, simulated interface | Yes, simulated interface | Not yet |
+| VST3 discovery, including plugins that crash or hang | Yes | Yes | Yes |
+| Plugin loads and processes audio, 44.1 to 192 kHz, 32 to 1024 samples | Yes | Yes, own test plugin | Yes, own test plugin |
+| Original plugin interface opens and resizes | Yes | Yes, own test plugin | Yes, own test plugin |
+| State, configuration and .vstpreset restore | Yes | Yes, own test plugin | Yes, own test plugin |
+| Unload, reload, swap while audio runs | Yes | Yes, own test plugin | Yes, own test plugin |
+| Interface lost, returned, switched | Yes, simulated interface | Yes, simulated interface | Yes, simulated interface |
 | Real-time audio through a driver | Yes, JACK with a virtual device | No | No |
 | ASIO, WASAPI, Core Audio with hardware | Not applicable | No | No |
-| Installer | Not applicable | Installs, runs, uninstalls | Not yet |
+| Installer | Not applicable | Installs, runs, uninstalls | DMG verified, app runs from it |
 | Clean shutdown and session restore | Yes | No | No |
 | **Helix Stadium Native** | Not applicable | **No** | **No** |
 | **Guitar in, sound out** | No | **No** | **No** |
+
+The macOS results cover the Intel, Legacy and Universal builds. The Legacy build is compiled for macOS 10.13
+and checked to declare that minimum, but it has only been run on macOS 26, not on an old Mac. The Apple Silicon
+code compiles in the Universal build, but it has not been run on an M-series Mac yet.
 
 Linux is used only for testing. There is no Linux release.
 
