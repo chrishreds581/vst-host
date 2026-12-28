@@ -1,0 +1,149 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths-ignore: ["**.md"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      debug:
+        description: Also make debug builds
+        type: boolean
+        default: false
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { label: macOS-Intel-Legacy-10.13, runner: macos-15-intel, archs: x86_64, target: "10.13" }
+          - { label: macOS-Intel,              runner: macos-15-intel, archs: x86_64, target: "11.0" }
+          - { label: macOS-Apple-Silicon,      runner: macos-15,       archs: arm64,  target: "11.0" }
+          - { label: macOS-Universal,          runner: macos-15,       archs: "arm64;x86_64", target: "11.0" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode 16 (Xcode 27 can no longer target macOS older than 12)
+        run: |
+          xcode=$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+      - name: Configure
+        run: >
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          "-DCMAKE_OSX_ARCHITECTURES=${{ matrix.archs }}"
+          -DCMAKE_OSX_DEPLOYMENT_TARGET=${{ matrix.target }}
+          -DVST3HOST_FLAVOUR=${{ matrix.label }}
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+      - name: Check architectures and minimum macOS
+        run: |
+          bin="build/VST3HostApp_artefacts/Release/VST3 Host.app/Contents/MacOS/VST3 Host"
+          lipo -archs "$bin"
+          vtool -show-build "$bin"
+          for arch in $(echo "${{ matrix.archs }}" | tr ';' ' '); do
+            lipo "$bin" -verify_arch "$arch"
+            min=$(vtool -arch "$arch" -show-build "$bin" | awk '/minos|^ *version/ {print $2; exit}')
+            test "$min" = "${{ matrix.target }}"
+          done
+      - name: Package
+        run: |
+          version=$(sed -n 's/^project(VST3Host VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          packaging/macos/make-dmg.sh "build/VST3HostApp_artefacts/Release/VST3 Host.app" "dist/VST3-Host-$version-${{ matrix.label }}.dmg"
+          hdiutil verify dist/*.dmg
+      - name: Installed app survives a self-test
+        run: |
+          hdiutil attach dist/*.dmg -mountpoint /tmp/dmg -nobrowse
+          plugin=$(find build/tests -name "Host Test Gain.vst3" -type d | head -1)
+          "/tmp/dmg/VST3 Host.app/Contents/MacOS/VST3 Host" --self-test "$plugin"
+          hdiutil detach /tmp/dmg
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.label }}", path: dist/*.dmg, if-no-files-found: error }
+
+  windows:
+    name: Windows-x64
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -B build -A x64 -DVST3HOST_FLAVOUR=Windows-x64
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Package
+        shell: pwsh
+        run: |
+          $version = [regex]::Match((Get-Content CMakeLists.txt -Raw), 'project\(VST3Host VERSION ([0-9.]+)').Groups[1].Value
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          $exe = Resolve-Path "build\VST3HostApp_artefacts\Release\VST3 Host.exe"
+          & $iscc "/DAppVersion=$version" "/DSourceExe=$exe" "/DOutputDir=$PWD\dist" packaging\windows\installer.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Compress-Archive $exe "dist\VST3-Host-$version-Windows-x64-Portable.zip"
+      - name: Install, self-test, uninstall
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem dist\*Setup.exe).FullName
+          Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/ALLUSERS','/DIR=C:\VST3HostTest' -Wait
+          $plugin = (Get-ChildItem build\tests -Recurse -Directory -Filter 'Host Test Gain.vst3' | Select-Object -First 1).FullName
+          $p = Start-Process 'C:\VST3HostTest\VST3 Host.exe' -ArgumentList '--self-test', "`"$plugin`"", "`"$PWD\report.txt`"" -Wait -PassThru
+          Get-Content report.txt
+          if ($p.ExitCode -ne 0) { exit 1 }
+          Start-Process 'C:\VST3HostTest\unins000.exe' -ArgumentList '/VERYSILENT' -Wait
+      - uses: actions/upload-artifact@v4
+        with: { name: Windows-x64, path: dist/*, if-no-files-found: error }
+
+  linux-tests:
+    name: Engine tests on Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: >
+          sudo apt-get update && sudo apt-get install -y ninja-build xvfb libasound2-dev libjack-jackd2-dev libfontconfig1-dev libfreetype-dev
+          libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libglu1-mesa-dev mesa-common-dev
+      - run: cmake -B build -G Ninja && cmake --build build
+      - run: xvfb-run -a ctest --test-dir build --output-on-failure
+
+  debug:
+    name: Debug ${{ matrix.os }}
+    if: inputs.debug || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { os: [macos-15, windows-2022] } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -B build -DCMAKE_BUILD_TYPE=Debug -DVST3HOST_FLAVOUR=debug
+      - run: cmake --build build --config Debug --parallel --target VST3HostApp
+      - run: cmake -E tar cf debug-${{ matrix.os }}.zip --format=zip build/VST3HostApp_artefacts/Debug
+      - uses: actions/upload-artifact@v4
+        with: { name: "debug-${{ matrix.os }}", path: "debug-*.zip" }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [macos, windows, linux-tests, debug]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: files, merge-multiple: true }
+      - run: (cd files && sha256sum * > SHA256SUMS.txt)
+      - run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "VST3 Host $GITHUB_REF_NAME" --generate-notes
+        env: { GH_TOKEN: "${{ github.token }}" }
