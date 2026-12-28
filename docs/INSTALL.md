@@ -6,7 +6,7 @@ own installer. For Helix Stadium Native, that is Line 6's installer and your Lin
 ## Which download do I need?
 
 Downloads are on the [Actions page](https://github.com/chrishreds581/vst-host/actions): sign in to GitHub, open the
-newest successful run and scroll down to Artifacts. Published versions appear under Releases.
+newest run named Build and scroll down to Artifacts. Published versions appear under Releases.
 
 | Computer | Download |
 | --- | --- |
